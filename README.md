@@ -10,6 +10,10 @@ HastaLens recognises the hand gestures (**hastas**, often called **mudras**) of 
 
 You can mark each answer right or wrong, pick the correct hasta and leave a comment. That feedback is saved so the models can be retrained on real photos later.
 
+**Fully local and private.** All the AI runs on your own machine: hand detection (MediaPipe), the recognition models and the reasoning. Your photos, results and feedback are stored in the local `data/` folder and never leave your computer. There are no cloud APIs, accounts or tracking. The internet is only used by the optional one-time setup commands that download the training data (Kaggle) and test photos (Wikimedia Commons), and when you click an outside link.
+
+**Adaptable to other dance forms.** The recogniser reads hand shapes, not anything specific to Bharatanatyam, so it can be retrained for other forms that use hand gestures, such as Kuchipudi, Odissi, Mohiniyattam, Kathakali or Kathak. See [Adapting HastaLens to other dance forms](#adapting-hastalens-to-other-dance-forms).
+
 ![A full-stage photo: both hands found and named (Hamsasya and Alapadma, both confirmed correct), with confidence, reasoning and uses](docs/screenshots/result.png)
 
 ## Who it is for
@@ -83,6 +87,23 @@ The app opens in a light theme. The header toggle switches to dark, and the choi
 ### Deep links
 
 Hasta names in reasoning text and book definitions link to their glossary pages, and so do the top-3 alternatives. Each use (viniyoga) links to a filtered glossary, e.g. `/glossary/?q=moon` lists every hasta used for the moon. Glossary sections have anchors (`/glossary/#samyuta`), and so do model rows (`/models/#landmark_svm`). History can be filtered in the URL: `/history/?mudra=pataka`, `?status=rejected` or `?classifier=landmark_mlp`. Outside links go to Wikipedia (Bharatanatyam, Abhinaya Darpana, Nandikeshvara, Natya Shastra, and each hasta's row on *List of mudras (dance)* where it is listed), MediaPipe, the Kaggle dataset, Commons sources and the Creative Commons licenses.
+
+## Adapting HastaLens to other dance forms
+
+Most of the pipeline doesn't depend on the dance form:
+- **Hand detection:** MediaPipe Hand and Pose Landmarker.
+- **Hand-shape features:** 229 numbers that don't change with position, rotation, size or left vs right hand.
+- **Two-hand geometry:** touching, stacked, crossed or apart.
+- **Shared parts:** the quality checks, feedback loop, glossary pages and model comparison.
+
+Only the vocabulary and the training photos change. To support another form, for example Kathakali, whose 24 basic mudras come from *Hastalakshana Deepika*:
+
+1. **Glossary:** list the gestures, their meanings, shapes and uses, and any two-hand combination rules, in `CURATION` in `scripts/compile_glossary.py`. Run it to write `data/glossary/mudras.json`, then run `manage.py build_glossary`.
+2. **Training photos:** point `services/datasets.py` at a labelled dataset (one folder per gesture), and map its folder names to glossary slugs in `DATASET_CLASSES`. Kaggle already has Kathakali and Kathak mudra datasets to start from.
+3. **Train and compare:** run `manage.py extract_landmarks`, `train_models` and `evaluate_models`. The Models page then shows which classifier works best for the new form.
+4. **Collect real photos:** feedback from the app is saved as labelled crops, ready to be added to the next round of training.
+
+Many hastas are shared across Indian classical forms (Pataka, Mushti and Alapadma, for example), so a single model covering several forms is also possible.
 
 ## Start / stop
 
