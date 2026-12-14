@@ -1,0 +1,49 @@
+{% extends "mudras/base.html" %}{% load static %}
+{% block title %}Recognize{% endblock %}
+{% block content %}
+<div class="grid2">
+  <section class="panel stack">
+    <h1>Recognize a hasta</h1>
+    <p class="muted">Upload a photo of a hand gesture or a full dance pose. The app finds the hands, reads the finger
+      positions and names the Bharatanatyam hasta, with its meaning, uses and how sure it is.</p>
+    <form id="upload-form" method="post" enctype="multipart/form-data" action="{% url 'mudras:recognize' %}" class="stack">
+      {% csrf_token %}
+      <label id="drop" class="drop" for="image">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <strong id="drop-title">Drag a photo here, or click to choose</strong>
+        <span class="muted small" id="drop-sub">JPEG, PNG, WebP or HEIC, up to 20 MB</span>
+        <img id="preview" class="preview" alt="Selected photo preview">
+      </label>
+      <input id="image" class="sr" type="file" name="image" accept="image/*,.heic,.heif" required>
+      <div class="row">
+        <button class="btn" id="submit" type="submit" disabled>Recognize</button>
+        <span class="muted small" id="busy" hidden>Analysing… (the first photo after a restart takes a few seconds longer)</span>
+      </div>
+    </form>
+  </section>
+  <section class="panel stack">
+    <h2>For best results</h2>
+    <ul class="tips">
+      <li>Keep the hand in focus and well lit, with all fingers visible.</li>
+      <li>Close-ups work best. In full-stage photos, each hand should be at least 80 px tall.</li>
+      <li>Double-hand (samyuta) hastas: keep both hands in the frame.</li>
+      <li>Blurry, dark, tiny or non-photo images are rejected, and the app says why.</li>
+    </ul>
+    <p class="muted small">Recognises 26 of the 28 asamyuta and 21 of the 24 samyuta hastas of Abhinaya Darpana with
+      trained models. Dola, Utsanga and Avahittha are checked by rules (experimental). See the <a href="{% url 'mudras:glossary' %}">glossary</a>.</p>
+    <p class="muted small">{{ stats.uploads }} photo{{ stats.uploads|pluralize }} analysed · {{ stats.decisions }} feedback decision{{ stats.decisions|pluralize }}</p>
+    {% if recent %}
+    <h3>Recent</h3>
+    <div class="gallery">
+      {% for r in recent %}
+      <a href="{% url 'mudras:result' r.id %}">
+        <img src="/media/{% if r.annotated_path %}{{ r.annotated_path }}{% else %}{{ r.upload.image_path }}{% endif %}" alt="" loading="lazy">
+        <span>{% with p=r.predictions.all|first %}{% if p %}{{ p.mudra.name|default:p.label }}{% else %}{{ r.get_status_display }}{% endif %}{% endwith %}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'mudras/app.js' %}"></script>{% endblock %}

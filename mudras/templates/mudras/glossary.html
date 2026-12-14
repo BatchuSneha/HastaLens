@@ -1,0 +1,64 @@
+{% extends "mudras/base.html" %}
+{% block title %}Glossary{% endblock %}
+{% block content %}
+<section class="panel stack">
+  <div class="row">
+    <h1>Glossary of hastas</h1><span class="spacer"></span>
+    <input class="filter" type="search" id="filter" value="{{ q }}" placeholder="Filter by name, meaning or use…" aria-label="Filter hastas">
+  </div>
+  <p class="muted">The 28 single-hand (<a href="#asamyuta">asamyuta</a>) and 24 double-hand (<a href="#samyuta">samyuta</a>) hastas of Abhinaya Darpana. Definitions and uses come from the SAMPADA course book.
+    Open a hasta to see its definition, its uses and the photos already classified as it.</p>
+  <p class="muted small">Read more: {% for label, url in reference_links %}<a href="{{ url }}" target="_blank" rel="noopener">{{ label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+  <p class="muted small" id="filter-status" hidden></p>
+</section>
+{% for cat, rows in groups.items %}
+<section class="panel stack" id="{{ cat }}" aria-labelledby="h-{{ cat }}">
+  <h2 id="h-{{ cat }}"><a class="anchor" href="#{{ cat }}">{% if cat == "asamyuta" %}Asamyuta hastas · single hand{% else %}Samyuta hastas · double hand{% endif %}</a> <span class="muted">(<span class="count">{{ rows|length }}</span>)</span></h2>
+  <div class="cards">
+    {% for r in rows %}{% with m=r.m %}
+    <a class="card" href="{% url 'mudras:mudra' m.slug %}" data-q="{{ m.name|lower }} {{ m.meaning|lower }} {{ m.aliases|join:' '|lower }} {{ m.uses|join:' | '|lower }}">
+      {% if m.reference_image %}<img src="/media/{{ m.reference_image }}" alt="" loading="lazy">{% endif %}
+      <div class="t">
+        <span class="n">{{ m.number }}. {{ m.name }}</span>
+        <span class="muted small">{{ m.meaning }}</span>
+        <span class="d">{{ m.shape }}</span>
+        <span class="row" style="gap:6px;margin-top:4px">
+          {% if not m.recognizable %}<span class="badge">Not recognised yet</span>
+          {% elif "rules" in m.notes|lower %}<span class="badge warn">Experimental</span>
+          {% else %}<span class="badge ok">Recognised</span>{% endif %}
+          {% if r.classified %}<span class="badge">{{ r.classified }} classified</span>{% endif %}
+        </span>
+      </div>
+    </a>
+    {% endwith %}{% endfor %}
+  </div>
+  <p class="empty" hidden>No {{ cat }} hastas match.</p>
+</section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}<script>
+// Filter is deep-linkable: /glossary/?q=moon shows every hasta whose name, meaning or uses mention "moon".
+(function () {
+  const f = document.getElementById("filter"), status = document.getElementById("filter-status");
+  function apply(updateUrl) {
+    const q = f.value.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll("section[id]").forEach(sec => {
+      let n = 0;
+      sec.querySelectorAll(".card").forEach(c => { const hit = !q || c.dataset.q.includes(q); c.hidden = !hit; n += hit; });
+      const empty = sec.querySelector(".empty"); if (empty) empty.hidden = n > 0;
+      const count = sec.querySelector(".count"); if (count) count.textContent = n;
+      shown += n;
+    });
+    status.hidden = !q;
+    status.textContent = q ? `${shown} hasta${shown === 1 ? "" : "s"} match “${f.value.trim()}”.` : "";
+    if (updateUrl) {
+      const url = new URL(location.href);
+      if (q) url.searchParams.set("q", f.value.trim()); else url.searchParams.delete("q");
+      history.replaceState(null, "", url);
+    }
+  }
+  f.addEventListener("input", () => apply(true));
+  apply(false);
+})();
+</script>{% endblock %}

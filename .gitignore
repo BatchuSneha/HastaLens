@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+staticfiles/
+# All state lives in data/ (uploads, SQLite, model weights, 1.4 GB dataset). Back it up separately.
+data/
+tmp/
+.DS_Store
+# Generated hasta directory quotes the copyrighted course book: keep it local
+mudras.md

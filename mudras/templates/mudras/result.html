@@ -1,0 +1,130 @@
+{% extends "mudras/base.html" %}{% load mudra_links %}
+{% block title %}Result{% endblock %}
+{% block content %}
+<div class="row">
+  <h1>Result</h1>
+  {% if rec.status == "ok" %}<span class="badge ok">Recognised</span>
+  {% elif rec.status == "unknown" %}<span class="badge warn">Not a known hasta</span>
+  {% else %}<span class="badge bad">Rejected</span>{% endif %}
+  <span class="spacer"></span>
+  <a class="btn ghost" href="{% url 'mudras:recognize' %}">Recognize another</a>
+</div>
+
+{% if rec.status == "rejected" %}
+<section class="reject" role="alert">
+  <h2>This photo can't be analysed</h2>
+  <ul>{% for r in rec.reject_reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<div class="grid2">
+  <section class="stack">
+    {% if rec.annotated_path or rec.upload.width %}
+    <figure class="figure">
+      <img src="/media/{% if rec.annotated_path %}{{ rec.annotated_path }}{% else %}{{ rec.upload.image_path }}{% endif %}" alt="Uploaded photo{% if rec.annotated_path %} with detected hands marked{% endif %}">
+    </figure>
+    {% endif %}
+    <details class="section panel" {% if not items %}open{% endif %}>
+      <summary>How the photo was processed</summary>
+      <ol class="reasons small">
+        {% if rec.quality %}<li>Quality checks: {{ rec.quality.width }}×{{ rec.quality.height }} px, brightness {{ rec.quality.brightness|floatformat:0 }}, contrast {{ rec.quality.contrast|floatformat:0 }}, sharpness {{ rec.quality.sharpness|floatformat:0 }}.</li>{% endif %}
+        {% for s in steps %}<li>{{ s }}</li>{% endfor %}
+        <li>Detector <span class="mono">{{ rec.detector }}</span>{% with links=rec.detector|detector_links %}{% if links %} ({% for label, url in links %}<a href="{{ url }}" target="_blank" rel="noopener">{{ label }}</a>{% if not forloop.last %} + {% endif %}{% endfor %}){% endif %}{% endwith %},
+          classifier <a class="mono" href="{% url 'mudras:models' %}#{{ rec.classifier }}">{{ rec.classifier }}</a>{% if rec.model_version %} ({{ rec.model_version.name }}){% endif %}, {{ rec.elapsed_ms }} ms.</li>
+      </ol>
+    </details>
+  </section>
+
+  <section class="stack">
+    {% for it in items %}{% with p=it.p g=it.g m=it.p.mudra %}
+    <article class="gesture {% if not p.in_vocabulary %}oov{% endif %}" id="pred-{{ p.id }}">
+      <div class="g-head">
+        {% if p.crop_path %}<img src="/media/{{ p.crop_path }}" alt="Crop of gesture {{ forloop.counter }}">{% endif %}
+        <div class="g-title">
+          <span class="muted small">Gesture {{ forloop.counter }} · {% if p.kind == "samyuta" %}double hand{% else %}single hand{% endif %}</span>
+          <h3>{% if m %}<a href="{% url 'mudras:mudra' m.slug %}">{{ m.name }}</a>{% else %}{{ p.label }}{% endif %}
+            {% if m %}<span class="muted" style="font-weight:400;font-size:15px">· {{ m.meaning }}</span>{% endif %}</h3>
+          <div class="row">
+            <a class="badge cat" href="{% url 'mudras:glossary' %}#{{ p.kind }}">{% if p.kind == "samyuta" %}Samyuta{% else %}Asamyuta{% endif %}</a>
+            {% if g.source == "rules" and m %}<a class="badge warn" href="{% url 'mudras:mudra' m.slug %}" title="Why this is rule-based">Rule-based (experimental)</a>{% endif %}
+            {% if g.too_small %}<span class="badge bad">Hand too small</span>
+            {% elif not p.in_vocabulary %}<span class="badge warn">Low confidence: may not be a hasta</span>{% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="conf" title="Model confidence for the top label">
+        <span class="label">Confidence</span>
+        <div class="bar {% if not p.in_vocabulary %}low{% endif %}"><span style="width: {% widthratio p.confidence 1 100 %}%"></span></div>
+        <strong class="num">{% widthratio p.confidence 1 100 %}%</strong>
+      </div>
+      <table class="topk" aria-label="Top predictions">
+        {% for t in p.top_k %}<tr><td>{{ forloop.counter }}. <a href="{% url 'mudras:mudra' t.slug %}">{{ t.name }}</a> <span class="muted small">{{ t.category }}</span></td><td class="num">{% widthratio t.p 1 100 %}%</td></tr>{% endfor %}
+      </table>
+      <div>
+        <div class="label">Reasoning</div>
+        <ul class="reasons">{% for r in p.reasoning %}<li>{{ r|link_hastas }}</li>{% endfor %}</ul>
+      </div>
+      {% if m %}
+      <div>
+        <div class="label">Shape</div>
+        <p>{{ m.shape|link_hastas:m.slug }}</p>
+      </div>
+      <div>
+        <div class="label">Uses (viniyoga)</div>
+        <div class="uses">{% for u in m.uses %}<a href="{% url 'mudras:glossary' %}?q={{ u|lower|urlencode }}" title="Other hastas used for “{{ u }}”">{{ u }}</a>{% endfor %}</div>
+      </div>
+      {% endif %}
+
+      <form class="feedback" method="post" action="{% url 'mudras:feedback' p.id %}">
+        {% csrf_token %}
+        <div class="label">Was this right?</div>
+        <div class="row" role="radiogroup" aria-label="Was the prediction right?">
+          <label class="choice"><input type="radio" name="verdict" value="correct" {% if it.decision and it.decision.is_correct %}checked{% endif %} required> ✓ Right</label>
+          <label class="choice"><input type="radio" name="verdict" value="incorrect" {% if it.decision and not it.decision.is_correct %}checked{% endif %}> ✗ Wrong</label>
+        </div>
+        <div class="stack corrected-wrap" {% if not it.decision or it.decision.is_correct %}hidden{% endif %}>
+          <label class="small muted" for="corr-{{ p.id }}">Correct mudra (optional)</label>
+          <select id="corr-{{ p.id }}" name="corrected">
+            <option value="">Not sure / not a hasta</option>
+            <optgroup label="Asamyuta (single hand)">{% for x in all_mudras %}{% if x.category == "asamyuta" %}<option value="{{ x.slug }}" {% if it.decision.corrected_mudra_id == x.id %}selected{% endif %}>{{ x.name }}</option>{% endif %}{% endfor %}</optgroup>
+            <optgroup label="Samyuta (double hand)">{% for x in all_mudras %}{% if x.category == "samyuta" %}<option value="{{ x.slug }}" {% if it.decision.corrected_mudra_id == x.id %}selected{% endif %}>{{ x.name }}</option>{% endif %}{% endfor %}</optgroup>
+          </select>
+        </div>
+        <label class="small muted" for="com-{{ p.id }}">Comment</label>
+        <textarea id="com-{{ p.id }}" name="comment" placeholder="What was wrong? e.g. the ring finger should be bent">{{ it.decision.comment }}</textarea>
+        <div class="row">
+          <button class="btn" type="submit">Save feedback</button>
+          {% if it.decision %}<span class="saved">Saved {{ it.decision.created_at|date:"M j, H:i" }}: {% if it.decision.is_correct %}marked right{% else %}marked wrong{% if it.decision.corrected_mudra %}, should be {{ it.decision.corrected_mudra.name }}{% endif %}{% endif %}</span>{% endif %}
+        </div>
+      </form>
+    </article>
+    {% endwith %}{% empty %}
+      {% if rec.status != "rejected" %}<p class="empty">No gestures found.</p>{% endif %}
+    {% endfor %}
+  </section>
+</div>
+
+{% if show_popup %}
+<dialog id="oov-dialog" aria-labelledby="oov-title">
+  <h2 id="oov-title"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="2" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+    Not a recognised hasta</h2>
+  {% if rec.status == "unknown" %}
+  <p>This gesture doesn't match any of the 28 asamyuta (single-hand) or 24 samyuta (double-hand) hastas listed in Abhinaya Darpana.</p>
+  {% else %}
+  <p>{{ out_of_vocab|length }} of the gestures in this photo {{ out_of_vocab|length|pluralize:"doesn't,don't" }} match any asamyuta or samyuta hasta in Abhinaya Darpana.</p>
+  {% endif %}
+  <p class="muted">The closest {% for it in out_of_vocab %}{% if forloop.first %}{% elif forloop.last %} and {% else %}, {% endif %}<strong>{% if it.p.mudra %}<a href="{% url 'mudras:mudra' it.p.mudra.slug %}">{{ it.p.mudra.name }}</a>{% else %}{{ it.p.label }}{% endif %}</strong> ({% widthratio it.p.confidence 1 100 %}%){% endfor %} {{ out_of_vocab|length|pluralize:"is,are" }} shown below, but the shape is too far from the training examples, or the model is too unsure, to call it a hasta. It may be a transitional movement, a gesture from another dance style, or a hand the camera saw at an unusual angle.</p>
+  <p class="muted">If it is a hasta, mark it wrong below and pick the correct name. Your feedback is saved for retraining.</p>
+  <form method="dialog" class="row" style="margin-top:14px"><button class="btn">OK</button></form>
+</dialog>
+<script>document.getElementById("oov-dialog").showModal();</script>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>
+document.querySelectorAll("form.feedback").forEach(f => {
+  const wrap = f.querySelector(".corrected-wrap");
+  f.querySelectorAll("input[name=verdict]").forEach(r => r.addEventListener("change", () => {
+    wrap.hidden = f.verdict.value !== "incorrect";
+  }));
+});
+</script>{% endblock %}

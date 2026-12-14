@@ -1,0 +1,35 @@
+{% extends "mudras/base.html" %}
+{% block title %}History{% endblock %}
+{% block content %}
+<section class="panel stack">
+  <h1>History</h1>
+  <p class="muted">Every photo analysed, newest first. Uploads, results and feedback are stored in <span class="mono">data/</span> and survive restarts and redeploys.
+    Filters are part of the URL, so a filtered view can be bookmarked or shared.</p>
+  <div class="chips" aria-label="Filter by status">
+    <a class="chip {% if not filters.status %}on{% endif %}" href="?{% if filters.mudra %}mudra={{ filters.mudra|urlencode }}&{% endif %}{% if filters.classifier %}classifier={{ filters.classifier|urlencode }}{% endif %}">All</a>
+    {% for key, label in statuses.items %}
+    <a class="chip {% if filters.status == key %}on{% endif %}" href="?status={{ key }}{% if filters.mudra %}&mudra={{ filters.mudra|urlencode }}{% endif %}{% if filters.classifier %}&classifier={{ filters.classifier|urlencode }}{% endif %}">{{ label }}</a>
+    {% endfor %}
+    {% if filter_mudra %}<span class="chip on">Hasta: <a href="{% url 'mudras:mudra' filter_mudra.slug %}">{{ filter_mudra.name }}</a></span>{% endif %}
+    {% if filters.classifier %}<span class="chip on">Model: <a href="{% url 'mudras:models' %}#{{ filters.classifier }}">{{ filters.classifier }}</a></span>{% endif %}
+    {% if filtered %}<a class="small" href="{% url 'mudras:history' %}">Clear filters</a>{% endif %}
+  </div>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th></th><th>When</th><th>File</th><th>Status</th><th>Gestures</th><th>Model</th></tr></thead>
+    <tbody>
+    {% for r in recs %}
+      <tr class="history-row">
+        <td><a href="{% url 'mudras:result' r.id %}"><img src="/media/{% if r.annotated_path %}{{ r.annotated_path }}{% else %}{{ r.upload.image_path }}{% endif %}" alt="" loading="lazy"></a></td>
+        <td class="num"><a href="{% url 'mudras:result' r.id %}">{{ r.created_at|date:"Y-m-d H:i" }}</a></td>
+        <td>{{ r.upload.original_name|truncatechars:40 }}</td>
+        <td><a href="?status={{ r.status }}" title="Show only this status">{% if r.status == "ok" %}<span class="badge ok">recognised</span>{% elif r.status == "unknown" %}<span class="badge warn">not a hasta</span>{% else %}<span class="badge bad">rejected</span>{% endif %}</a></td>
+        <td>{% for p in r.predictions.all %}{% if p.mudra %}<a href="{% url 'mudras:mudra' p.mudra.slug %}">{{ p.mudra.name }}</a>{% else %}{{ p.label }}{% endif %} <span class="muted">{% widthratio p.confidence 1 100 %}%</span>{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">{{ r.reject_reasons|first|truncatechars:60 }}</span>{% endfor %}</td>
+        <td class="small"><a class="mono" href="{% url 'mudras:models' %}#{{ r.classifier }}">{{ r.classifier }}</a> <a class="muted" href="?classifier={{ r.classifier }}" title="Show only this model's results">(filter)</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="empty">{% if filtered %}Nothing matches these filters. <a href="{% url 'mudras:history' %}">Clear filters</a>.{% else %}Nothing yet. <a href="{% url 'mudras:recognize' %}">Recognize a photo</a>.{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

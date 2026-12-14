@@ -1,0 +1,63 @@
+{% extends "mudras/base.html" %}
+{% block title %}Models{% endblock %}
+{% block content %}
+<section class="panel stack">
+  <h1>Model comparison</h1>
+  <p class="muted">Every model uses the same hand detector (<a href="{{ detector_links.0.1 }}" target="_blank" rel="noopener">MediaPipe Hand Landmarker</a>, plus <a href="{{ detector_links.1.1 }}" target="_blank" rel="noopener">Pose Landmarker</a> for full-body photos) and the same held-out test photos from the
+    Kaggle dataset: contiguous runs of photo numbers that were never used for training. <strong>System</strong> scores every test
+    photo the way the app does: a missed hand counts as wrong, and two touching hands go to the double-hand model.
+    <a href="{{ metric_links.precision_recall }}" target="_blank" rel="noopener">Precision, recall</a> and <a href="{{ metric_links.f1 }}" target="_blank" rel="noopener">F1</a> are
+    <a href="{{ metric_links.macro }}" target="_blank" rel="noopener">macro averages</a> over classes, so rare classes count as much as common ones.</p>
+  <p class="muted small">The active model is set with <span class="mono">MUDRA_CLASSIFIER</span> (now {% for r in rows %}{% if r.active %}<a class="mono" href="#{{ r.name }}">{{ r.name }}</a>{% endif %}{% endfor %}). Retrain with <span class="mono">manage.py train_models</span>, then refresh the report with <span class="mono">manage.py evaluate_models</span>.</p>
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr><th>Model</th><th class="num">System accuracy</th><th class="num">System F1</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">Top-3</th>
+        <th class="num">Single-hand F1</th><th class="num">Double-hand F1</th><th class="num">Book photos</th><th class="num">Commons photos</th><th class="num">ms / hand</th><th class="num">Size MB</th></tr>
+    </thead>
+    <tbody>
+    {% for r in rows %}
+      <tr id="{{ r.name }}" class="{% if r.active %}active{% endif %}">
+        <td class="model-cell"><a class="anchor mono" href="#{{ r.name }}"><strong>{{ r.name }}</strong></a>{% if r.active %} <span class="badge ok">active</span>{% endif %}<div class="muted small">{{ r.about }}</div>
+          {% if r.links %}<div class="learn small">Read more: {% for label, url in r.links %}<a href="{{ url }}" target="_blank" rel="noopener">{{ label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}</td>
+        {% if r.trained %}
+        <td class="num">{{ r.system.accuracy|floatformat:3 }}</td>
+        <td class="num">{{ r.system.f1_macro|floatformat:3 }}</td>
+        <td class="num">{{ r.system.precision_macro|floatformat:3 }}</td>
+        <td class="num">{{ r.system.recall_macro|floatformat:3 }}</td>
+        <td class="num">{{ r.system.top3|floatformat:3 }}</td>
+        <td class="num">{{ r.single.f1_macro|floatformat:3 }}</td>
+        <td class="num">{{ r.pair.f1_macro|floatformat:3 }}</td>
+        <td class="num">{% if r.book %}{{ r.book.correct }}/{{ r.book.n }}{% else %}–{% endif %}</td>
+        <td class="num">{% if r.commons %}{{ r.commons.correct }}/{{ r.commons.n }}{% else %}–{% endif %}</td>
+        <td class="num">{{ r.latency_ms|floatformat:3 }}</td>
+        <td class="num">{{ r.size_mb|floatformat:1 }}</td>
+        {% else %}<td colspan="11" class="muted">Not trained yet</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small"><strong>Book photos</strong>: the full app pipeline run on the reference photos cropped from the SAMPADA course book, for every hasta that has training photos. <strong>Commons photos</strong>: captioned, openly licensed hasta photos from <a href="https://commons.wikimedia.org/wiki/Category:Mudras_in_Indian_classical_dance" target="_blank" rel="noopener">Wikimedia Commons</a>.
+    Both come from sources other than the training set, so they show how each model handles real-world photos. Hastas without training photos are left out.</p>
+</section>
+
+<section class="panel stack">
+  <h2>Pros and cons</h2>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Model</th><th>Pros</th><th>Cons</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td><span class="mono">{{ r.name }}</span>{% if r.links %}<div class="small"><a href="{{ r.links.0.1 }}" target="_blank" rel="noopener">{{ r.links.0.0 }} ↗</a></div>{% endif %}</td>
+      <td><ul class="pc pros">{% for x in r.pros %}<li>{{ x }}</li>{% endfor %}</ul></td>
+      <td><ul class="pc cons">{% for x in r.cons %}<li>{{ x }}</li>{% endfor %}</ul></td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+</section>
+
+<section class="panel stack">
+  <h2>Plug and play</h2>
+  <p class="muted">Detectors live in <span class="mono">mudras/services/detection/</span> and classifiers in <span class="mono">mudras/services/classifiers/</span>.
+    Each is a small class registered in that package's <span class="mono">REGISTRY</span>. Choose them with the <span class="mono">MUDRA_DETECTOR</span> / <span class="mono">MUDRA_CLASSIFIER</span>
+    environment variables, or per request on the API (<span class="mono">POST /api/recognize</span> with <span class="mono">detector</span>/<span class="mono">classifier</span> fields).</p>
+</section>
+{% endblock %}

@@ -1,0 +1,11 @@
+# Python 3.12 (system python3 here is 3.14, which lacks mediapipe wheels)
+Django==5.2.19
+mediapipe==1.2.3            # Hand + Pose Landmarker (brings opencv-contrib-python)
+numpy==2.5.5
+pandas==3.1.1
+scikit-learn==1.9.1         # landmark classifiers (joblib comes with it)
+pillow==13.0.0
+pillow_heif==1.9.0          # iPhone HEIC uploads
+# Image CNN (cnn_mobilenetv3). Optional: the app runs without it if that classifier isn't selected.
+torch==2.15.0
+torchvision==0.29.2

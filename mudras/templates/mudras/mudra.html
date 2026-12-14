@@ -1,0 +1,68 @@
+{% extends "mudras/base.html" %}{% load mudra_links %}
+{% block title %}{{ m.name }}{% endblock %}
+{% block content %}
+<div class="row"><a href="{% url 'mudras:glossary' %}#{{ m.category }}">← Glossary</a></div>
+<section class="panel">
+  <div class="detail">
+    <div class="stack">
+      {% for r in gallery.refs %}<img class="ref" src="/media/{{ r.path }}" alt="{{ m.name }} reference photo from the course book">{% endfor %}
+      <p class="muted small">Reference photo{{ gallery.refs|length|pluralize }}: SAMPADA course book.</p>
+    </div>
+    <div class="stack">
+      <div class="row">
+        <h1>{{ m.number }}. {{ m.name }}</h1>
+        <a class="badge cat" href="{% url 'mudras:glossary' %}#{{ m.category }}">{% if m.category == "samyuta" %}Samyuta · double hand{% else %}Asamyuta · single hand{% endif %}</a>
+        {% if not m.recognizable %}<span class="badge">Not recognised yet</span>{% elif "rules" in m.notes|lower %}<span class="badge warn">Experimental</span>{% else %}<span class="badge ok">Recognised</span>{% endif %}
+      </div>
+      <dl class="facts">
+        <dt>Meaning</dt><dd>{{ m.meaning }}</dd>
+        <dt>Definition</dt><dd>{{ m.definition|link_hastas:m.slug }}</dd>
+        {% if m.category == "asamyuta" %}<dt>Shape</dt><dd>{{ m.shape|link_hastas:m.slug }}</dd>{% endif %}
+        {% if components %}<dt>Made of</dt><dd>{% for c in components %}<a href="{% url 'mudras:mudra' c.slug %}">{{ c.name }}</a>{% if not forloop.last %} + {% endif %}{% endfor %}{% if m.relation_text %} · {{ m.relation_text }}{% endif %}</dd>{% endif %}
+        {% if used_in %}<dt>Used in</dt><dd>{% for u in used_in %}<a href="{% url 'mudras:mudra' u.slug %}">{{ u.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+        {% if m.aliases %}<dt>Also spelled</dt><dd class="muted">{{ m.aliases|join:", " }}</dd>{% endif %}
+        {% if m.notes %}<dt>Recognition</dt><dd class="muted">{{ m.notes }}</dd>{% endif %}
+        <dt>Sources</dt><dd class="muted small">{{ m.sources|join:"; " }}</dd>
+        <dt>Read more</dt><dd class="small">{% if wiki_link %}<a href="{{ wiki_link }}" target="_blank" rel="noopener">{{ m.name }} on Wikipedia's list of mudras</a> · {% endif %}{% for label, url in reference_links %}<a href="{{ url }}" target="_blank" rel="noopener">{{ label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</dd>
+      </dl>
+      <div>
+        <div class="label">Uses (viniyoga)</div>
+        <div class="uses" style="margin-top:6px">{% for u in m.uses %}<a href="{% url 'mudras:glossary' %}?q={{ u|lower|urlencode }}" title="Other hastas used for “{{ u }}”">{{ u }}</a>{% endfor %}</div>
+        <p class="muted small" style="margin-top:6px">Click a use to see every hasta with that use.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel stack">
+  <div class="row"><h2>Photos classified as {{ m.name }} <span class="muted">({{ gallery.user|length }})</span></h2>
+    {% if gallery.user %}<span class="spacer"></span><a class="small" href="{% url 'mudras:history' %}?mudra={{ m.slug }}">See them in History →</a>{% endif %}</div>
+  {% if gallery.user %}
+  <div class="gallery">
+    {% for it in gallery.user %}
+    <a href="{% url 'mudras:result' it.p.recognition_id %}#pred-{{ it.p.id }}">
+      <img src="/media/{{ it.p.crop_path }}" alt="" loading="lazy">
+      <span>{% widthratio it.p.confidence 1 100 %}% ·
+        {% if it.verdict == "confirmed" %}<span class="badge ok">confirmed</span>{% elif it.verdict == "corrected" %}<span class="badge ok">corrected to this</span>{% elif it.verdict == "wrong" %}<span class="badge bad">marked wrong</span>{% else %}<span class="badge">unreviewed</span>{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">No uploaded photos have been classified as {{ m.name }} yet.</p>{% endif %}
+</section>
+
+{% if gallery.commons %}
+<section class="panel stack">
+  <h2>Photos from Wikimedia Commons</h2>
+  <div class="gallery">{% for li in gallery.commons %}<figure><img src="/media/{{ li.path }}" alt="" loading="lazy">
+    <figcaption><a href="{{ li.url }}" target="_blank" rel="noopener">{{ li.artist|truncatechars:40 }}</a>, {% with lu=li.license|license_url %}{% if lu %}<a href="{{ lu }}" target="_blank" rel="noopener">{{ li.license }}</a>{% else %}{{ li.license }}{% endif %}{% endwith %}</figcaption></figure>{% endfor %}</div>
+</section>
+{% endif %}
+
+{% if gallery.dataset %}
+<section class="panel stack">
+  <h2>Training dataset examples <span class="muted small">(Kaggle, held-out test photos)</span></h2>
+  <div class="gallery">{% for li in gallery.dataset %}<figure><img src="/media/{{ li.path }}" alt="" loading="lazy"><figcaption>{{ li.label }}</figcaption></figure>{% endfor %}</div>
+  <p class="muted small"><a href="{{ kaggle_url }}" target="_blank" rel="noopener">krithi9977/bharatanatyam-mudra-dataset-balanced</a> on Kaggle, <a href="{{ "CC BY-NC-SA 4.0"|license_url }}" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
+</section>
+{% endif %}
+{% endblock %}
