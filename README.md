@@ -412,7 +412,7 @@ Run `manage.py evaluate_models` to regenerate this (it also writes `data/eval/re
 
 ## License
 
-The code is released under the [MIT License](LICENSE). Third-party content keeps its own terms; the [LICENSE](LICENSE) file lists it:
+The code is released under the [MIT License](LICENSE). Third-party content keeps its own terms, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md):
 - **Logo:** Vecteezy Free License, which requires credit.
 - **Screenshot photo:** not licensed for reuse.
 - **Kaggle training data:** CC BY-NC-SA 4.0. Any model trained on it can only be shared non-commercially, under the same terms.
